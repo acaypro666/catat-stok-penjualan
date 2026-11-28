@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- Konfigurasi PWA & Web App iOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CatatStok">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="description" content="Aplikasi offline pencatat harga modal, harga jual, stok, penjualan harian, dan wajib restok otomatis untuk iOS.">
+
+    <title>CatatStok — Stok, Penjualan & Wajib Restok</title>
+
+    <!-- Ikon Layar Utama iOS (SVG Data URI) -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%232563eb'/%3E%3Cpath d='M52 68L90 46L128 68V112L90 134L52 112V68Z' fill='none' stroke='white' stroke-width='10' stroke-linejoin='round'/%3E%3Cpath d='M52 68L90 90L128 68M90 90V134' fill='none' stroke='white' stroke-width='10' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Cpath d='M18 24L32 16L46 24V40L32 48L18 40V24Z' fill='none' stroke='white' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M18 24L32 32L46 24M32 32V48' fill='none' stroke='white' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Penyesuaian khusus iOS Safe Area & Touch Feel */
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 84px);
+        }
+        .safe-bottom-nav {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        /* Mencegah auto-zoom Safari iOS saat fokus input */
+        input, select, textarea {
+            font-size: 16px !important;
+        }
+        @media (min-width: 640px) {
+            input, select, textarea {
+                font-size: 14px !important;
+            }
+        }
+        /* Animasi Modal Sheet iOS */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0.7; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-sheet {
+            animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- Header Aplikasi -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-slate-900 leading-tight">CatatStok</h1>
+                    <div class="flex items-center gap-1.5">
+                        <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span id="statusText" class="text-[11px] font-medium text-slate-500">Siap Offline (Lokal iOS)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Tambah Barang Utama -->
+            <button onclick="openItemModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-sm transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                </svg>
+                <span>Barang Baru</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Banner Panduan Pasang di iOS Safari -->
+    <div id="iosInstallBanner" class="hidden max-w-3xl mx-auto px-4 pt-3">
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 flex items-start justify-between gap-3 shadow-xs">
+            <div class="flex items-start gap-2.5">
+                <div class="p-2 bg-blue-600 text-white rounded-xl shrink-0 mt-0.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                </div>
+                <div class="text-xs text-blue-950 leading-relaxed">
+                    <p class="font-semibold text-blue-900">Pasang di Layar Utama iPhone / iPad</p>
+                    <p class="mt-0.5 text-blue-800">Ketuk ikon <strong>Bagikan (Share)</strong> di Safari lalu pilih <strong>"Tambah ke Layar Utama"</strong> agar berjalan layar penuh & offline.</p>
+                </div>
+            </div>
+            <button onclick="dismissIosBanner()" aria-label="Tutup" class="p-1.5 text-blue-400 hover:text-blue-700 rounded-lg">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Konten Utama -->
+    <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+
+        <!-- ============================================================== -->
+        <!-- TAB 1: STOK & EDIT HARGA BARANG                                -->
+        <!-- ============================================================== -->
+        <div id="tab-stok" class="tab-view space-y-4">
+            <!-- Pencarian & Urutkan -->
+            <section class="flex flex-col sm:flex-row gap-2">
+                <div class="relative flex-1">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+                    </svg>
+                    <input 
+                        type="search" 
+                        id="searchInput" 
+                        oninput="renderStockList()"
+                        placeholder="Cari nama barang..." 
+                        class="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                    >
+                </div>
+                <select id="sortSelect" onchange="renderStockList()" class="px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs">
+                    <option value="newest">Terbaru Diubah</option>
+                    <option value="name_asc">Nama (A - Z)</option>
+                    <option value="stock_asc">Stok Paling Sedikit</option>
+                    <option value="profit_desc">Laba Terbesar</option>
+                </select>
+            </section>
+
+            <!-- Daftar Kartu Barang -->
+            <section id="itemsContainer" class="space-y-3"></section>
+
+            <!-- Empty State Stok -->
+            <section id="emptyState" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
+                </div>
+                <h3 class="font-bold text-slate-800 text-base">Belum Ada Data Barang</h3>
+                <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Ketuk tombol <strong>Barang Baru</strong> di kanan atas untuk mulai mencatat nama barang, stok, harga modal, dan harga jual.</p>
+                <button onclick="openItemModal()" class="mt-4 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold shadow-xs active:scale-95 transition">
+                    + Tambah Barang Pertama
+                </button>
+            </section>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 2: REKAPAN PENJUALAN HARIAN (AUTO KURANGI STOK)            -->
+        <!-- ============================================================== -->
+        <div id="tab-penjualan" class="tab-view hidden space-y-4">
+            <!-- Form Input Penjualan Cepat -->
+            <section class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold text-slate-900">Catat Penjualan Hari Ini</h2>
+                    <span class="text-[11px] font-medium text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">Auto Kurangi Stok & Masuk Restok</span>
+                </div>
+
+                <form id="quickSaleForm" class="space-y-3">
+                    <div>
+                        <label for="saleItemSelect" class="block text-xs font-semibold text-slate-700 mb-1">Pilih Barang Terjual</label>
+                        <select id="saleItemSelect" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">-- Pilih barang --</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="saleQtyInput" class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Terjual</label>
+                            <input type="number" id="saleQtyInput" inputmode="numeric" min="1" value="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="saleDateInput" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+                            <input type="date" id="saleDateInput" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                        <span>Simpan Penjualan & Kurangi Stok</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Filter Tanggal Rekapan & Ringkasan Harian -->
+            <section class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Rekapan Penjualan Harian</h3>
+                        <p class="text-[11px] text-slate-500">Pilih tanggal untuk melihat omzet & laba bersih</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="recapFilterDate" onchange="renderDailySales()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button onclick="exportDailySalesCSV()" title="Unduh CSV Harian" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Kartu Ringkasan Penjualan Harian -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60">
+                        <span class="text-[10px] font-medium text-slate-500 uppercase">Item Terjual</span>
+                        <p id="recapTotalQty" class="mt-0.5 text-base font-bold text-slate-900">0 pcs</p>
+                    </div>
+                    <div class="bg-blue-50/70 p-3 rounded-xl border border-blue-200/60">
+                        <span class="text-[10px] font-medium text-blue-700 uppercase">Total Omzet</span>
+                        <p id="recapTotalRevenue" class="mt-0.5 text-sm font-bold text-blue-800 truncate">Rp 0</p>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60">
+                        <span class="text-[10px] font-medium text-slate-500 uppercase">Modal Terjual</span>
+                        <p id="recapTotalCost" class="mt-0.5 text-sm font-bold text-slate-700 truncate">Rp 0</p>
+                    </div>
+                    <div class="bg-emerald-50/80 p-3 rounded-xl border border-emerald-200/70">
+                        <span class="text-[10px] font-medium text-emerald-700 uppercase">Laba Bersih</span>
+                        <p id="recapTotalProfit" class="mt-0.5 text-sm font-bold text-emerald-700 truncate">Rp 0</p>
+                    </div>
+                </div>
+
+                <!-- Daftar Transaksi Penjualan pada Tanggal Terpilih -->
+                <div id="dailySalesList" class="divide-y divide-slate-100 pt-1"></div>
+            </section>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 3: WAJIB RESTOK OTOMATIS (BERDASARKAN JUMLAH TERJUAL)      -->
+        <!-- ============================================================== -->
+        <div id="tab-restok" class="tab-view hidden space-y-4">
+            <!-- Header & Tombol Salin WhatsApp -->
+            <div class="bg-amber-50 border border-amber-200/90 rounded-2xl p-4 shadow-xs">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                            <h2 class="text-base font-bold text-slate-900">Daftar Wajib Restok</h2>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-1">Otomatis mencatat jumlah barang yang terjual sebagai daftar belanja kulakan berikutnya.</p>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Estimasi Modal Belanja Restok -->
+                <div class="mt-3 pt-3 border-t border-amber-200/80 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[11px] font-medium text-amber-900 uppercase">Estimasi Total Modal Belanja</span>
+                        <p id="restockTotalEstimatedCost" class="text-lg font-bold text-slate-900">Rp 0</p>
+                    </div>
+                    <button onclick="copyRestockListWhatsApp()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-semibold shadow-xs transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+                        </svg>
+                        <span>Salin Daftar (WA)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Daftar Kartu Barang Wajib Restok -->
+            <section id="restockContainer" class="space-y-3"></section>
+
+            <!-- Empty State Wajib Restok -->
+            <section id="restockEmptyState" class="hidden bg-white rounded-2xl border border-dashed border-emerald-300 p-8 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+                <h3 class="font-bold text-slate-800 text-base">Belum Ada Barang Terjual untuk Direstok</h3>
+                <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Setiap barang yang terjual akan otomatis masuk ke sini sesuai jumlah yang terjual agar mudah dibeli kembali.</p>
+            </section>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 4: DATA & BACKUP                                           -->
+        <!-- ============================================================== -->
+        <div id="tab-data" class="tab-view hidden space-y-4">
+            <h2 class="text-base font-bold text-slate-900">Ringkasan Aset & Cadangan Data</h2>
+
+            <!-- Ringkasan Aset & Keuntungan Keseluruhan -->
+            <section class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                    <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Jenis & Stok</p>
+                    <div class="mt-1 flex items-baseline gap-1.5">
+                        <span id="summaryTotalItems" class="text-lg font-bold text-slate-900">0</span>
+                        <span class="text-xs text-slate-500">jenis</span>
+                        <span class="text-slate-300">•</span>
+                        <span id="summaryTotalStock" class="text-sm font-semibold text-blue-600">0</span>
+                        <span class="text-xs text-slate-500">pcs</span>
+                    </div>
+                </div>
+
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                    <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Nilai Modal</p>
+                    <p id="summaryTotalCapital" class="mt-1 text-base sm:text-lg font-bold text-slate-900 truncate">Rp 0</p>
+                </div>
+
+                <div class="col-span-2 sm:col-span-1 bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200/80 shadow-xs">
+                    <p class="text-[11px] font-medium text-emerald-700 uppercase tracking-wider">Est. Laba Stok</p>
+                    <p id="summaryTotalProfit" class="mt-1 text-base sm:text-lg font-bold text-emerald-700 truncate">Rp 0</p>
+                </div>
+            </section>
+
+            <!-- Ekspor & Backup -->
+            <section class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-3">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Cadangkan & Ekspor Data Offline</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Simpan cadangan data stok, harga, dan riwayat penjualan ke file iPhone / iCloud.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button onclick="exportCSV()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold active:scale-95 transition">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        <span>Ekspor Stok CSV</span>
+                    </button>
+
+                    <button onclick="exportJSON()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold active:scale-95 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                        <span>Backup Penuh (JSON)</span>
+                    </button>
+
+                    <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer active:scale-95 transition">
+                        <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        <span>Pulihkan (JSON)</span>
+                        <input type="file" id="importJsonInput" accept=".json,application/json" onchange="importJSON(event)" class="hidden">
+                    </label>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- ================================================================== -->
+    <!-- BOTTOM NAVIGATION BAR (GAYA TAB BAR iOS)                           -->
+    <!-- ================================================================== -->
+    <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 safe-bottom-nav">
+        <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+            <!-- Tab 1: Stok & Harga -->
+            <button onclick="switchTab('stok')" id="nav-stok" class="nav-btn flex flex-col items-center justify-center gap-1 text-blue-600 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                </svg>
+                <span class="text-[10px] font-semibold">Stok & Harga</span>
+            </button>
+
+            <!-- Tab 2: Penjualan Harian -->
+            <button onclick="switchTab('penjualan')" id="nav-penjualan" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span class="text-[10px] font-semibold">Penjualan</span>
+            </button>
+
+            <!-- Tab 3: Wajib Restok (Dengan Badge Notifikasi) -->
+            <button onclick="switchTab('restok')" id="nav-restok" class="nav-btn relative flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 transition">
+                <div class="relative">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                    <span id="restockBadge" class="hidden absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">0</span>
+                </div>
+                <span class="text-[10px] font-semibold">Wajib Restok</span>
+            </button>
+
+            <!-- Tab 4: Data & Backup -->
+            <button onclick="switchTab('data')" id="nav-data" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+                </svg>
+                <span class="text-[10px] font-semibold">Data & Aset</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ================================================================== -->
+    <!-- MODAL 1: TAMBAH / EDIT HARGA MODAL & JUAL BARANG                   -->
+    <!-- ================================================================== -->
+    <div id="itemModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-xl overflow-hidden animate-sheet">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 id="modalFormTitle" class="text-base font-bold text-slate-900">Tambah Barang Baru</h2>
+                <button onclick="closeModal('itemModal')" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="itemForm" class="p-5 space-y-4">
+                <input type="hidden" id="itemId">
+
+                <!-- Nama Barang -->
+                <div>
+                    <label for="itemName" class="block text-xs font-semibold text-slate-700 mb-1">Nama Barang <span class="text-rose-500">*</span></label>
+                    <input 
+                        type="text" 
+                        id="itemName" 
+                        required 
+                        placeholder="Contoh: Kopi Susu Gula Aren 250ml"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Harga Modal & Harga Jual (Bisa diedit sewaktu-waktu) -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="itemCost" class="block text-xs font-semibold text-slate-700 mb-1">Harga Modal (Rp) <span class="text-rose-500">*</span></label>
+                        <input 
+                            type="number" 
+                            id="itemCost" 
+                            inputmode="numeric"
+                            min="0" 
+                            step="any"
+                            required 
+                            oninput="updateFormProfitPreview()"
+                            placeholder="10000"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                    </div>
+                    <div>
+                        <label for="itemPrice" class="block text-xs font-semibold text-slate-700 mb-1">Harga Jual (Rp) <span class="text-rose-500">*</span></label>
+                        <input 
+                            type="number" 
+                            id="itemPrice" 
+                            inputmode="numeric"
+                            min="0" 
+                            step="any"
+                            required 
+                            oninput="updateFormProfitPreview()"
+                            placeholder="15000"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                    </div>
+                </div>
+
+                <!-- Jumlah Barang (Stok) -->
+                <div>
+                    <label for="itemStock" class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Stok Saat Ini <span class="text-rose-500">*</span></label>
+                    <input 
+                        type="number" 
+                        id="itemStock" 
+                        inputmode="numeric"
+                        min="0" 
+                        required 
+                        placeholder="0"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Preview Estimasi Laba Real-time -->
+                <div id="formProfitPreview" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs">
+                    <span class="text-slate-600 font-medium">Laba per 1 barang:</span>
+                    <span id="previewProfitValue" class="font-bold text-slate-800">Rp 0 (0%)</span>
+                </div>
+
+                <!-- Tombol Simpan -->
+                <div class="pt-1 flex gap-2.5">
+                    <button type="button" onclick="closeModal('itemModal')" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold active:scale-95 transition">
+                        Batal
+                    </button>
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm active:scale-95 transition">
+                        Simpan Perubahan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- MODAL 2: JUAL CEPAT DARI KARTU BARANG                              -->
+    <!-- ================================================================== -->
+    <div id="sellModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl shadow-xl overflow-hidden animate-sheet">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-base font-bold text-slate-900">Catat Barang Terjual</h2>
+                <button onclick="closeModal('sellModal')" class="p-1.5 rounded-full bg-slate-100 text-slate-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <form id="sellModalForm" class="p-5 space-y-4">
+                <input type="hidden" id="sellModalItemId">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p id="sellModalItemName" class="font-bold text-slate-900 text-sm">Nama Barang</p>
+                    <p id="sellModalItemInfo" class="text-xs text-slate-500 mt-0.5">Stok tersedia: 0 • Harga jual: Rp 0</p>
+                </div>
+
+                <div>
+                    <label for="sellModalQty" class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Terjual</label>
+                    <input type="number" id="sellModalQty" inputmode="numeric" min="1" value="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-bold text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="flex gap-2.5">
+                    <button type="button" onclick="closeModal('sellModal')" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Batal</button>
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-600 text-white text-sm font-semibold shadow-xs">Simpan Terjual</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- MODAL 3: RESTOK CEPAT & UPDATE HARGA MODAL BARU                    -->
+    <!-- ================================================================== -->
+    <div id="restockActionModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl shadow-xl overflow-hidden animate-sheet">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-base font-bold text-slate-900">Tambah Stok Masuk (Restok)</h2>
+                <button onclick="closeModal('restockActionModal')" class="p-1.5 rounded-full bg-slate-100 text-slate-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <form id="restockActionForm" class="p-5 space-y-4">
+                <input type="hidden" id="restockModalItemId">
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/80">
+                    <p id="restockModalItemName" class="font-bold text-slate-900 text-sm">Nama Barang</p>
+                    <p id="restockModalCurrentStock" class="text-xs text-amber-800 mt-0.5">Sisa stok: 0 pcs</p>
+                </div>
+
+                <div>
+                    <label for="restockAddQty" class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Barang Dibeli (+Stok)</label>
+                    <input type="number" id="restockAddQty" inputmode="numeric" min="1" value="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label for="restockNewCost" class="block text-xs font-semibold text-slate-700 mb-1">Harga Modal Terbaru (Rp)</label>
+                    <input type="number" id="restockNewCost" inputmode="numeric" min="0" step="any" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <p class="text-[11px] text-slate-500 mt-1">Ubah angka ini jika harga modal kulakan berubah.</p>
+                </div>
+
+                <div class="flex gap-2.5">
+                    <button type="button" onclick="closeModal('restockActionModal')" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Batal</button>
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-blue-600 text-white text-sm font-semibold shadow-xs">Simpan Restok</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- MODAL 4: KONFIRMASI HAPUS BARANG                                   -->
+    <!-- ================================================================== -->
+    <div id="deleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-xl text-center space-y-4">
+            <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-slate-900">Hapus Barang Ini?</h3>
+                <p id="deleteItemName" class="text-xs text-slate-500 mt-1">Data barang yang dihapus tidak dapat dikembalikan.</p>
+            </div>
+            <div class="flex gap-2.5">
+                <button onclick="closeModal('deleteModal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Batal</button>
+                <button id="confirmDeleteBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold shadow-xs">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifikasi Toast -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+        <div id="toastMessage" class="px-4 py-2.5 rounded-full bg-slate-900/95 text-white text-xs font-medium shadow-lg whitespace-nowrap">
+            Tersimpan
+        </div>
+    </div>
+
+    <!-- JavaScript Logika Aplikasi Offline -->
+    <script>
+        // ==========================================
+        // 1. KONFIGURASI & STATE APLIKASI
+        // ==========================================
+        const STORAGE_KEY = 'catatstok_items_v1';
+        const SALES_KEY = 'catatstok_sales_v1';
+        const SETTINGS_KEY = 'catatstok_settings_v1';
+        const BANNER_KEY = 'catatstok_ios_banner_dismissed';
+        
+        let items = [];
+        let sales = [];
+        let settings = {};
+        let itemToDeleteId = null;
+
+        // Format Rupiah Indonesia
+        function formatRupiah(num) {
+            const value = Number(num) || 0;
+            return 'Rp ' + Math.round(value).toLocaleString('id-ID');
+        }
+
+        // Tanggal lokal YYYY-MM-DD
+        function getTodayLocalDate() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const localDate = new Date(now.getTime() - (offset * 60 * 1000));
+            return localDate.toISOString().split('T')[0];
+        }
+
+        // Sanitasi HTML untuk mencegah XSS
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ==========================================
+        // 2. SERVICE WORKER INLINE UNTUK MODE OFFLINE
+        // ==========================================
+        function registerOfflineServiceWorker() {
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+                const swCode = `
+                    const CACHE_NAME = 'catatstok-offline-v2';
+                    self.addEventListener('install', (event) => {
+                        self.skipWaiting();
+                        event.waitUntil(
+                            caches.open(CACHE_NAME).then((cache) => {
+                                return cache.addAll([self.location.href]).catch(() => {});
+                            })
+                        );
+                    });
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(self.clients.claim());
+                    });
+                    self.addEventListener('fetch', (event) => {
+                        event.respondWith(
+                            caches.match(event.request).then((cached) => {
+                                return cached || fetch(event.request).then((response) => {
+                                    const resClone = response.clone();
+                                    caches.open(CACHE_NAME).then((cache) => {
+                                        if (event.request.method === 'GET') {
+                                            cache.put(event.request, resClone);
+                                        }
+                                    });
+                                    return response;
+                                }).catch(() => cached);
+                            })
+                        );
+                    });
+                `;
+                try {
+                    const blob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(blob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
+                } catch (e) {
+                    console.warn('ServiceWorker dilewati pada lingkungan pratinjau.');
+                }
+            }
+        }
+
+        // ==========================================
+        // 3. MANAJEMEN PENYIMPANAN LOKAL
+        // ==========================================
+        function loadAllData() {
+            try {
+                const rawItems = localStorage.getItem(STORAGE_KEY);
+                items = rawItems ? JSON.parse(rawItems) : [];
+
+                const rawSales = localStorage.getItem(SALES_KEY);
+                sales = rawSales ? JSON.parse(rawSales) : [];
+
+                const rawSettings = localStorage.getItem(SETTINGS_KEY);
+                if (rawSettings) {
+                    settings = { ...settings, ...JSON.parse(rawSettings) };
+                }
+            } catch (error) {
+                console.error('Gagal memuat data:', error);
+                showToast('Gagal memuat data lokal');
+            }
+        }
+
+        function saveAllData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+                localStorage.setItem(SALES_KEY, JSON.stringify(sales));
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+                renderAll();
+            } catch (error) {
+                console.error('Gagal menyimpan data:', error);
+                showToast('Memori browser penuh, gagal menyimpan!');
+            }
+        }
+
+        // ==========================================
+        // 4. NAVIGASI TAB iOS
+        // ==========================================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            const targetTab = document.getElementById('tab-' + tabName);
+            if (targetTab) targetTab.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-blue-600');
+                btn.classList.add('text-slate-500');
+            });
+            const activeBtn = document.getElementById('nav-' + tabName);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-500');
+                activeBtn.classList.add('text-blue-600');
+            }
+
+            if (tabName === 'penjualan') {
+                populateSaleItemSelect();
+                renderDailySales();
+            } else if (tabName === 'restok') {
+                renderRestockList();
+            } else if (tabName === 'data') {
+                updateGlobalSummary();
+            }
+        }
+
+        // ==========================================
+        // 5. RENDER SEMUA TAMPILAN
+        // ==========================================
+        function renderAll() {
+            renderStockList();
+            populateSaleItemSelect();
+            renderDailySales();
+            renderRestockList();
+            updateGlobalSummary();
+        }
+
+        function updateGlobalSummary() {
+            const totalTypes = items.length;
+            let totalStock = 0;
+            let totalCapital = 0;
+            let totalPotentialProfit = 0;
+
+            items.forEach(item => {
+                const stock = Number(item.stock) || 0;
+                const cost = Number(item.cost) || 0;
+                const price = Number(item.price) || 0;
+
+                totalStock += stock;
+                totalCapital += cost * stock;
+                totalPotentialProfit += (price - cost) * stock;
+            });
+
+            document.getElementById('summaryTotalItems').textContent = totalTypes.toLocaleString('id-ID');
+            document.getElementById('summaryTotalStock').textContent = totalStock.toLocaleString('id-ID');
+            document.getElementById('summaryTotalCapital').textContent = formatRupiah(totalCapital);
+            document.getElementById('summaryTotalProfit').textContent = formatRupiah(totalPotentialProfit);
+        }
+
+        // ==========================================
+        // 6. TAB 1: STOK & EDIT HARGA BARANG
+        // ==========================================
+        function renderStockList() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const sortBy = document.getElementById('sortSelect').value;
+
+            let filtered = items.filter(item => item.name.toLowerCase().includes(query));
+
+            filtered.sort((a, b) => {
+                if (sortBy === 'name_asc') return a.name.localeCompare(b.name);
+                if (sortBy === 'stock_asc') return a.stock - b.stock;
+                if (sortBy === 'profit_desc') return (b.price - b.cost) - (a.price - a.cost);
+                return (b.updatedAt || 0) - (a.updatedAt || 0);
+            });
+
+            const container = document.getElementById('itemsContainer');
+            const emptyState = document.getElementById('emptyState');
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            container.innerHTML = filtered.map(item => {
+                const profitPerUnit = item.price - item.cost;
+                const marginPercent = item.cost > 0 ? Math.round((profitPerUnit / item.cost) * 100) : 100;
+                const isProfit = profitPerUnit >= 0;
+                const pendingRestock = Number(item.pendingRestock) || 0;
+                const isOutOfStock = item.stock <= 0;
+
+                let stockBadge = '';
+                if (isOutOfStock) {
+                    stockBadge = `<span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Stok Habis</span>`;
+                } else if (pendingRestock > 0) {
+                    stockBadge = `<span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Perlu Restok: ${pendingRestock}</span>`;
+                }
+
+                return `
+                <article class="bg-white rounded-2xl p-4 border ${isOutOfStock ? 'border-rose-200' : (pendingRestock > 0 ? 'border-amber-200' : 'border-slate-200/90')} shadow-xs transition">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="font-bold text-slate-900 text-base truncate">${escapeHTML(item.name)}</h3>
+                                ${stockBadge}
+                            </div>
+                            <p class="text-[11px] font-medium mt-0.5 ${isProfit ? 'text-emerald-600' : 'text-rose-600'}">
+                                Laba: ${formatRupiah(profitPerUnit)}/item (${marginPercent}%)
+                            </p>
+                        </div>
+
+                        <!-- Tombol Aksi Cepat -->
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="openSellModal('${item.id}')" ${isOutOfStock ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition ${isOutOfStock ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 active:scale-95'}">
+                                Terjual
+                            </button>
+                            <button onclick="openItemModal('${item.id}')" title="Edit Harga & Stok" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold active:scale-95 transition">
+                                Edit Harga
+                            </button>
+                            <button onclick="askDeleteItem('${item.id}')" title="Hapus Barang" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Rincian Harga Modal, Harga Jual & Kontrol Jumlah -->
+                    <div class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 items-center">
+                        <div>
+                            <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Harga Modal</span>
+                            <span class="text-xs sm:text-sm font-semibold text-slate-700">${formatRupiah(item.cost)}</span>
+                        </div>
+                        <div>
+                            <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Harga Jual</span>
+                            <span class="text-xs sm:text-sm font-bold text-blue-600">${formatRupiah(item.price)}</span>
+                        </div>
+                        <div class="flex items-center justify-end gap-1.5">
+                            <button onclick="adjustStock('${item.id}', -1)" aria-label="Kurangi Stok" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-90 text-slate-700 font-bold flex items-center justify-center transition">
+                                −
+                            </button>
+                            <div class="min-w-[2.4rem] text-center">
+                                <span class="block text-sm font-bold ${isOutOfStock ? 'text-rose-600' : 'text-slate-900'}">${item.stock}</span>
+                                <span class="block text-[9px] text-slate-400 uppercase">Stok</span>
+                            </div>
+                            <button onclick="adjustStock('${item.id}', 1)" aria-label="Tambah Stok" class="w-8 h-8 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-90 text-blue-600 font-bold flex items-center justify-center transition">
+                                +
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+        }
+
+        function adjustStock(id, delta) {
+            const index = items.findIndex(i => i.id === id);
+            if (index === -1) return;
+            const newStock = Math.max(0, (Number(items[index].stock) || 0) + delta);
+            items[index].stock = newStock;
+            items[index].updatedAt = Date.now();
+            saveAllData();
+        }
+
+        // Modal Tambah & Edit Harga Sewaktu-waktu
+        function openItemModal(id = null) {
+            const form = document.getElementById('itemForm');
+            form.reset();
+            document.getElementById('itemId').value = '';
+
+            if (id) {
+                const item = items.find(i => i.id === id);
+                if (!item) return;
+                document.getElementById('modalFormTitle').textContent = 'Edit Harga & Stok Barang';
+                document.getElementById('itemId').value = item.id;
+                document.getElementById('itemName').value = item.name;
+                document.getElementById('itemStock').value = item.stock;
+                document.getElementById('itemCost').value = item.cost;
+                document.getElementById('itemPrice').value = item.price;
+            } else {
+                document.getElementById('modalFormTitle').textContent = 'Tambah Barang Baru';
+            }
+
+            updateFormProfitPreview();
+            openModal('itemModal');
+            setTimeout(() => document.getElementById('itemName').focus(), 120);
+        }
+
+        function updateFormProfitPreview() {
+            const cost = parseFloat(document.getElementById('itemCost').value) || 0;
+            const price = parseFloat(document.getElementById('itemPrice').value) || 0;
+            const profit = price - cost;
+            const margin = cost > 0 ? Math.round((profit / cost) * 100) : (price > 0 ? 100 : 0);
+
+            const label = document.getElementById('previewProfitValue');
+            label.textContent = `${formatRupiah(profit)} (${margin}%)`;
+
+            if (profit > 0) {
+                label.className = 'font-bold text-emerald-600';
+            } else if (profit < 0) {
+                label.className = 'font-bold text-rose-600';
+            } else {
+                label.className = 'font-bold text-slate-700';
+            }
+        }
+
+        document.getElementById('itemForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const id = document.getElementById('itemId').value;
+            const name = document.getElementById('itemName').value.trim();
+            const stock = Math.max(0, parseInt(document.getElementById('itemStock').value, 10) || 0);
+            const cost = Math.max(0, parseFloat(document.getElementById('itemCost').value) || 0);
+            const price = Math.max(0, parseFloat(document.getElementById('itemPrice').value) || 0);
+
+            if (!name) return;
+
+            if (id) {
+                const index = items.findIndex(i => i.id === id);
+                if (index !== -1) {
+                    items[index] = {
+                        ...items[index],
+                        name,
+                        stock,
+                        cost,
+                        price,
+                        updatedAt: Date.now()
+                    };
+                    showToast('Harga & data barang diperbarui');
+                }
+            } else {
+                const newItem = {
+                    id: 'item_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                    name,
+                    stock,
+                    cost,
+                    price,
+                    pendingRestock: 0,
+                    updatedAt: Date.now()
+                };
+                items.unshift(newItem);
+                showToast('Barang baru ditambahkan');
+            }
+
+            saveAllData();
+            closeModal('itemModal');
+        });
+
+        // ==========================================
+        // 7. TAB 2: REKAPAN PENJUALAN HARIAN & AUTO KURANGI STOK
+        // ==========================================
+        function populateSaleItemSelect() {
+            const select = document.getElementById('saleItemSelect');
+            const currentVal = select.value;
+
+            const options = items.map(item => {
+                const disabledAttr = item.stock <= 0 ? 'disabled' : '';
+                const stockLabel = item.stock <= 0 ? 'HABIS' : `Stok: ${item.stock}`;
+                return `<option value="${item.id}" ${disabledAttr}>${escapeHTML(item.name)} (${stockLabel} • ${formatRupiah(item.price)})</option>`;
+            });
+
+            select.innerHTML = `<option value="">-- Pilih barang terjual --</option>` + options.join('');
+            if (currentVal && items.some(i => i.id === currentVal && i.stock > 0)) {
+                select.value = currentVal;
+            }
+        }
+
+        function recordSaleTransaction(itemId, qty, dateStr) {
+            const itemIndex = items.findIndex(i => i.id === itemId);
+            if (itemIndex === -1) {
+                showToast('Barang tidak ditemukan');
+                return false;
+            }
+
+            const item = items[itemIndex];
+            if (qty <= 0) {
+                showToast('Jumlah penjualan minimal 1');
+                return false;
+            }
+            if (item.stock < qty) {
+                showToast(`Stok tidak cukup! Sisa stok hanya ${item.stock}`);
+                return false;
+            }
+
+            // 1. Auto kurangi stok barang & tambah ke antrean wajib restok
+            items[itemIndex].stock -= qty;
+            items[itemIndex].pendingRestock = (Number(items[itemIndex].pendingRestock) || 0) + qty;
+            items[itemIndex].updatedAt = Date.now();
+
+            // 2. Catat ke riwayat penjualan harian
+            const saleRecord = {
+                id: 'sale_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                itemId: item.id,
+                itemName: item.name,
+                qty: qty,
+                costPerUnit: item.cost,
+                pricePerUnit: item.price,
+                totalCost: item.cost * qty,
+                totalRevenue: item.price * qty,
+                totalProfit: (item.price - item.cost) * qty,
+                date: dateStr || getTodayLocalDate(),
+                timestamp: Date.now()
+            };
+            sales.unshift(saleRecord);
+
+            saveAllData();
+            showToast(`Terjual ${qty} ${item.name} • Sisa ${items[itemIndex].stock} & masuk Wajib Restok`);
+            return true;
+        }
+
+        // Jual Cepat dari Kartu Barang
+        function openSellModal(itemId) {
+            const item = items.find(i => i.id === itemId);
+            if (!item || item.stock <= 0) return;
+
+            document.getElementById('sellModalItemId').value = item.id;
+            document.getElementById('sellModalItemName').textContent = item.name;
+            document.getElementById('sellModalItemInfo').textContent = `Stok tersedia: ${item.stock} pcs • Harga jual: ${formatRupiah(item.price)}`;
+            const qtyInput = document.getElementById('sellModalQty');
+            qtyInput.value = 1;
+            qtyInput.max = item.stock;
+
+            openModal('sellModal');
+            setTimeout(() => qtyInput.focus(), 120);
+        }
+
+        document.getElementById('sellModalForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const itemId = document.getElementById('sellModalItemId').value;
+            const qty = parseInt(document.getElementById('sellModalQty').value, 10) || 0;
+            if (recordSaleTransaction(itemId, qty, getTodayLocalDate())) {
+                closeModal('sellModal');
+            }
+        });
+
+        // Form Penjualan di Menu Penjualan
+        document.getElementById('quickSaleForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const itemId = document.getElementById('saleItemSelect').value;
+            const qty = parseInt(document.getElementById('saleQtyInput').value, 10) || 0;
+            const dateStr = document.getElementById('saleDateInput').value || getTodayLocalDate();
+
+            if (!itemId) {
+                showToast('Pilih barang terlebih dahulu');
+                return;
+            }
+
+            if (recordSaleTransaction(itemId, qty, dateStr)) {
+                document.getElementById('saleQtyInput').value = 1;
+                document.getElementById('recapFilterDate').value = dateStr;
+                renderDailySales();
+            }
+        });
+
+        function renderDailySales() {
+            const filterInput = document.getElementById('recapFilterDate');
+            if (!filterInput.value) filterInput.value = getTodayLocalDate();
+            const targetDate = filterInput.value;
+
+            const dailyRecords = sales.filter(s => s.date === targetDate);
+
+            let totalQty = 0;
+            let totalRevenue = 0;
+            let totalCost = 0;
+            let totalProfit = 0;
+
+            dailyRecords.forEach(s => {
+                totalQty += Number(s.qty) || 0;
+                totalRevenue += Number(s.totalRevenue) || 0;
+                totalCost += Number(s.totalCost) || 0;
+                totalProfit += Number(s.totalProfit) || 0;
+            });
+
+            document.getElementById('recapTotalQty').textContent = `${totalQty} pcs`;
+            document.getElementById('recapTotalRevenue').textContent = formatRupiah(totalRevenue);
+            document.getElementById('recapTotalCost').textContent = formatRupiah(totalCost);
+            document.getElementById('recapTotalProfit').textContent = formatRupiah(totalProfit);
+
+            const listContainer = document.getElementById('dailySalesList');
+            if (dailyRecords.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="py-6 text-center text-xs text-slate-400">
+                        Belum ada catatan penjualan pada tanggal ${targetDate}.
+                    </div>
+                `;
+                return;
+            }
+
+            listContainer.innerHTML = dailyRecords.map(s => {
+                const timeStr = s.timestamp ? new Date(s.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+                return `
+                <div class="py-3 flex items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-slate-900 text-xs sm:text-sm truncate">${escapeHTML(s.itemName)}</span>
+                            <span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">${s.qty} pcs</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            ${timeStr ? timeStr + ' • ' : ''}Omzet: ${formatRupiah(s.totalRevenue)} • <span class="text-emerald-600 font-medium">Laba: ${formatRupiah(s.totalProfit)}</span>
+                        </p>
+                    </div>
+                    <button onclick="cancelSaleTransaction('${s.id}')" title="Batalkan & Kembalikan Stok" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold active:scale-95 transition">
+                        Batal
+                    </button>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function cancelSaleTransaction(saleId) {
+            const saleIndex = sales.findIndex(s => s.id === saleId);
+            if (saleIndex === -1) return;
+
+            const sale = sales[saleIndex];
+            // Kembalikan stok barang & kurangi daftar wajib restok otomatis jika barangnya masih ada
+            const itemIndex = items.findIndex(i => i.id === sale.itemId);
+            if (itemIndex !== -1) {
+                items[itemIndex].stock += sale.qty;
+                items[itemIndex].pendingRestock = Math.max(0, (Number(items[itemIndex].pendingRestock) || 0) - sale.qty);
+                items[itemIndex].updatedAt = Date.now();
+            }
+
+            sales.splice(saleIndex, 1);
+            saveAllData();
+            showToast(`Transaksi dibatalkan & ${sale.qty} stok dikembalikan`);
+        }
+
+        function exportDailySalesCSV() {
+            const targetDate = document.getElementById('recapFilterDate').value || getTodayLocalDate();
+            const dailyRecords = sales.filter(s => s.date === targetDate);
+            if (dailyRecords.length === 0) {
+                showToast('Tidak ada data penjualan di tanggal ini');
+                return;
+            }
+
+            const headers = ['Tanggal', 'Nama Barang', 'Jumlah Terjual', 'Harga Modal Satuan', 'Harga Jual Satuan', 'Total Omzet', 'Total Modal', 'Laba Bersih'];
+            const rows = dailyRecords.map(s => [
+                s.date,
+                `"${s.itemName.replace(/"/g, '""')}"`,
+                s.qty,
+                s.costPerUnit,
+                s.pricePerUnit,
+                s.totalRevenue,
+                s.totalCost,
+                s.totalProfit
+            ].join(','));
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            downloadFile(csvContent, `rekapan-penjualan-${targetDate}.csv`, 'text/csv;charset=utf-8;');
+            showToast('Rekapan harian CSV berhasil diunduh');
+        }
+
+        // ==========================================
+        // 8. MENU WAJIB RESTOK OTOMATIS (BERDASARKAN ITEM TERJUAL)
+        // ==========================================
+        function getRestockItems() {
+            return items.filter(item => (Number(item.pendingRestock) || 0) > 0)
+                .sort((a, b) => (Number(b.pendingRestock) || 0) - (Number(a.pendingRestock) || 0));
+        }
+
+        function renderRestockList() {
+            const restockItems = getRestockItems();
+            const badge = document.getElementById('restockBadge');
+            const container = document.getElementById('restockContainer');
+            const emptyState = document.getElementById('restockEmptyState');
+
+            // Update Badge Merah di Bottom Navigation (total jenis barang yang perlu direstok)
+            if (restockItems.length > 0) {
+                badge.textContent = restockItems.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            if (restockItems.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                document.getElementById('restockTotalEstimatedCost').textContent = 'Rp 0';
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            let grandTotalModal = 0;
+
+            container.innerHTML = restockItems.map(item => {
+                const needQty = Number(item.pendingRestock) || 0;
+                const subtotalModal = item.cost * needQty;
+                grandTotalModal += subtotalModal;
+
+                return `
+                <article class="bg-white rounded-2xl p-4 border border-amber-200 shadow-xs">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="font-bold text-slate-900 text-base truncate">${escapeHTML(item.name)}</h3>
+                                <span class="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                                    Wajib Beli: ${needQty} pcs
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">
+                                Sisa Stok: <strong class="text-slate-700">${item.stock} pcs</strong> • Modal: <strong class="text-slate-800">${formatRupiah(item.cost)}</strong>/pcs
+                            </p>
+                        </div>
+
+                        <button onclick="openRestockActionModal('${item.id}', ${needQty})" class="shrink-0 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-2xs transition">
+                            + Restok Sekarang
+                        </button>
+                    </div>
+
+                    <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 bg-slate-50/80 p-2.5 rounded-xl">
+                        <div class="flex items-center gap-2">
+                            <label class="text-xs font-medium text-slate-600">Qty Wajib Beli:</label>
+                            <input 
+                                type="number" 
+                                min="0" 
+                                value="${needQty}" 
+                                onchange="updatePendingRestockQty('${item.id}', this.value)"
+                                class="w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                            <span class="text-xs text-slate-500">pcs</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="block text-[10px] text-slate-400 uppercase">Total Modal Beli</span>
+                            <span class="text-xs font-bold text-slate-900">${formatRupiah(subtotalModal)}</span>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            document.getElementById('restockTotalEstimatedCost').textContent = formatRupiah(grandTotalModal);
+        }
+
+        function updatePendingRestockQty(itemId, val) {
+            const index = items.findIndex(i => i.id === itemId);
+            if (index === -1) return;
+            items[index].pendingRestock = Math.max(0, parseInt(val, 10) || 0);
+            saveAllData();
+        }
+
+        function openRestockActionModal(itemId, suggestedQty) {
+            const item = items.find(i => i.id === itemId);
+            if (!item) return;
+
+            const needQty = Number(item.pendingRestock) || suggestedQty || 1;
+            document.getElementById('restockModalItemId').value = item.id;
+            document.getElementById('restockModalItemName').textContent = item.name;
+            document.getElementById('restockModalCurrentStock').textContent = `Sisa stok: ${item.stock} pcs • Terjual (perlu dibeli): ${needQty} pcs`;
+            document.getElementById('restockAddQty').value = needQty;
+            document.getElementById('restockNewCost').value = item.cost;
+
+            openModal('restockActionModal');
+        }
+
+        document.getElementById('restockActionForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const itemId = document.getElementById('restockModalItemId').value;
+            const addQty = Math.max(1, parseInt(document.getElementById('restockAddQty').value, 10) || 0);
+            const newCost = Math.max(0, parseFloat(document.getElementById('restockNewCost').value) || 0);
+
+            const index = items.findIndex(i => i.id === itemId);
+            if (index === -1) return;
+
+            items[index].stock += addQty;
+            items[index].cost = newCost;
+            items[index].pendingRestock = Math.max(0, (Number(items[index].pendingRestock) || 0) - addQty);
+            items[index].updatedAt = Date.now();
+
+            saveAllData();
+            closeModal('restockActionModal');
+            showToast(`Stok ${items[index].name} bertambah +${addQty} pcs`);
+        });
+
+        function copyRestockListWhatsApp() {
+            const restockItems = getRestockItems();
+            if (restockItems.length === 0) {
+                showToast('Daftar wajib restok kosong');
+                return;
+            }
+
+            let grandTotal = 0;
+            const lines = [
+                `*DAFTAR WAJIB RESTOK (${getTodayLocalDate()})*`,
+                `--------------------------------`
+            ];
+
+            restockItems.forEach((item, idx) => {
+                const needQty = Number(item.pendingRestock) || 0;
+                const subtotal = item.cost * needQty;
+                grandTotal += subtotal;
+
+                lines.push(`${idx + 1}. *${item.name}*`);
+                lines.push(`   Beli: *${needQty} pcs* | Modal: ${formatRupiah(item.cost)} (Subtotal: ${formatRupiah(subtotal)})`);
+            });
+
+            lines.push(`--------------------------------`);
+            lines.push(`*Total Modal Kulakan: ${formatRupiah(grandTotal)}*`);
+
+            const textToCopy = lines.join('\n');
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Daftar belanja berhasil disalin untuk WhatsApp!');
+            } catch (err) {
+                showToast('Gagal menyalin teks');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // ==========================================
+        // 9. EXPORT & IMPORT DATA (BACKUP OFFLINE)
+        // ==========================================
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function exportCSV() {
+            if (items.length === 0) {
+                showToast('Belum ada data barang untuk diekspor');
+                return;
+            }
+            const headers = ['Nama Barang', 'Stok', 'Wajib Restok (Terjual)', 'Harga Modal (Rp)', 'Harga Jual (Rp)', 'Laba per Item (Rp)', 'Total Nilai Modal (Rp)'];
+            const rows = items.map(item => {
+                const profit = item.price - item.cost;
+                const totalModal = item.cost * item.stock;
+                const pendingRestock = Number(item.pendingRestock) || 0;
+                return [
+                    `"${item.name.replace(/"/g, '""')}"`,
+                    item.stock,
+                    pendingRestock,
+                    item.cost,
+                    item.price,
+                    profit,
+                    totalModal
+                ].join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            downloadFile(csvContent, `catat-stok-${getTodayLocalDate()}.csv`, 'text/csv;charset=utf-8;');
+            showToast('File CSV berhasil diunduh');
+        }
+
+        function exportJSON() {
+            const payload = {
+                app: 'CatatStok',
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                settings: settings,
+                items: items,
+                sales: sales
+            };
+            downloadFile(JSON.stringify(payload, null, 2), `backup-catatstok-${getTodayLocalDate()}.json`, 'application/json');
+            showToast('Backup penuh JSON berhasil diunduh');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const rawItems = Array.isArray(parsed) ? parsed : parsed.items;
+
+                    if (!Array.isArray(rawItems)) {
+                        throw new Error('Format tidak dikenali');
+                    }
+
+                    items = rawItems.filter(i => i && typeof i.name === 'string').map(i => ({
+                        id: i.id || 'item_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                        name: i.name.trim(),
+                        stock: Math.max(0, Number(i.stock) || 0),
+                        pendingRestock: Math.max(0, Number(i.pendingRestock) || 0),
+                        cost: Math.max(0, Number(i.cost) || 0),
+                        price: Math.max(0, Number(i.price) || 0),
+                        updatedAt: i.updatedAt || Date.now()
+                    }));
+
+                    if (Array.isArray(parsed.sales)) {
+                        sales = parsed.sales;
+                    }
+                    if (parsed.settings) {
+                        settings = { ...settings, ...parsed.settings };
+                    }
+
+                    saveAllData();
+                    showToast(`${items.length} barang & riwayat berhasil dipulihkan`);
+                } catch (err) {
+                    showToast('File JSON tidak valid atau rusak');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // ==========================================
+        // 10. UTILITAS UI (MODAL, TOAST, STATUS OFFLINE)
+        // ==========================================
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function askDeleteItem(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            itemToDeleteId = id;
+            document.getElementById('deleteItemName').textContent = `"${item.name}" akan dihapus dari daftar stok.`;
+            openModal('deleteModal');
+        }
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+            if (itemToDeleteId) {
+                items = items.filter(i => i.id !== itemToDeleteId);
+                saveAllData();
+                showToast('Barang dihapus');
+                itemToDeleteId = null;
+            }
+            closeModal('deleteModal');
+        });
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        function checkIosBanner() {
+            const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+            const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+            const isDismissed = localStorage.getItem(BANNER_KEY) === '1';
+
+            if (isIos && !isStandalone && !isDismissed) {
+                document.getElementById('iosInstallBanner').classList.remove('hidden');
+            }
+        }
+
+        function dismissIosBanner() {
+            localStorage.setItem(BANNER_KEY, '1');
+            document.getElementById('iosInstallBanner').classList.add('hidden');
+        }
+
+        function updateConnectionStatus() {
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+            if (navigator.onLine) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                text.textContent = 'Siap Offline (Tersimpan Lokal)';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                text.textContent = 'Mode Offline Aktif';
+            }
+        }
+
+        // ==========================================
+        // 11. INISIALISASI SAAT APLIKASI DIMUAT
+        // ==========================================
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const today = getTodayLocalDate();
+            document.getElementById('saleDateInput').value = today;
+            document.getElementById('recapFilterDate').value = today;
+
+            registerOfflineServiceWorker();
+            loadAllData();
+            renderAll();
+            checkIosBanner();
+            updateConnectionStatus();
+        });
+    </script>
+</body>
+</html>
